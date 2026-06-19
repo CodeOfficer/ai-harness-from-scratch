@@ -1,0 +1,23 @@
+{
+  "name": "harness-builder",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A minimal, educational AI agent harness — learn the plumbing behind Claude Code (tool calling, skills, tool search, subagents, permissions, compaction) with a deterministic mock LLM.",
+  "scripts": {
+    "demo:01": "tsx scenarios/01-basic-loop.ts",
+    "demo:02": "tsx scenarios/02-permission-gating.ts",
+    "demo:03": "tsx scenarios/03-parallel-tools.ts",
+    "demo:04": "tsx scenarios/04-skills-progressive.ts",
+    "demo:05": "tsx scenarios/05-tool-search.ts",
+    "demo:06": "tsx scenarios/06-subagents.ts",
+    "demo:07": "tsx scenarios/07-compaction.ts",
+    "demo:all": "tsx scenarios/run-all.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
