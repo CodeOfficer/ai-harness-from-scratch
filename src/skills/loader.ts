@@ -19,12 +19,14 @@
  */
 
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 export interface SkillMeta {
   name: string;
   description: string;
   path: string; // where the body lives — not read until needed
+  script?: string; // optional bundled script (filename), executed on demand
 }
 
 /** Split a markdown file into its frontmatter map and its body. */
@@ -56,7 +58,12 @@ export class SkillLibrary {
       const path = join(dir, file);
       const { meta } = parseFrontmatter(readFileSync(path, "utf8"));
       if (!meta.name || !meta.description) continue; // skip malformed skills
-      this.metas.set(meta.name, { name: meta.name, description: meta.description, path });
+      this.metas.set(meta.name, {
+        name: meta.name,
+        description: meta.description,
+        path,
+        ...(meta.script ? { script: meta.script } : {}),
+      });
     }
   }
 
@@ -69,12 +76,20 @@ export class SkillLibrary {
     return this.metas.has(name);
   }
 
-  /** Lazily read a skill's full body from disk — the "disclosure" moment. */
-  body(name: string): string {
+  /** Lazily read a skill's full body from disk — the "disclosure" moment.
+   *  Async on purpose: reading from disk (or a remote store) is I/O. */
+  async body(name: string): Promise<string> {
     const meta = this.metas.get(name);
     if (!meta) throw new Error(`Unknown skill "${name}".`);
-    const { body } = parseFrontmatter(readFileSync(meta.path, "utf8"));
+    const { body } = parseFrontmatter(await readFile(meta.path, "utf8"));
     return body;
+  }
+
+  /** Absolute path to a skill's bundled script, if it declares one. */
+  scriptPath(name: string): string | undefined {
+    const meta = this.metas.get(name);
+    if (!meta?.script) return undefined;
+    return join(dirname(meta.path), meta.script);
   }
 
   /** Render the skill list as a system-prompt block. */

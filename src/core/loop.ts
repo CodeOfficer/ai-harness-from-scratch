@@ -19,9 +19,11 @@ import type { ToolRegistry } from "./registry";
 import type { ContentBlock, Message, ToolResultBlock } from "./types";
 import { assistantText, toolUses } from "./types";
 
-/** Optional context-management hook (Stage 7). Returns the messages to use. */
+/** Optional context-management hook (Stage 7). Returns the messages to use.
+ *  Sync OR async: our deterministic compactor is sync, but real compaction
+ *  awaits an LLM call to write the summary — so the loop awaits this. */
 export interface Compactor {
-  maybeCompact(messages: Message[], trace: Trace): Message[];
+  maybeCompact(messages: Message[], trace: Trace): Message[] | Promise<Message[]>;
 }
 
 export interface RunOptions {
@@ -47,7 +49,8 @@ export async function runLoop(opts: RunOptions): Promise<string> {
 
   for (let turn = 0; turn < maxTurns; turn++) {
     // (Stage 7) Give the compactor a chance to shrink history before sending.
-    if (opts.compactor) messages = opts.compactor.maybeCompact(messages, trace);
+    // Awaited because a real compactor summarizes via an async LLM call.
+    if (opts.compactor) messages = await opts.compactor.maybeCompact(messages, trace);
 
     trace.send(system, messages, registry.schemas());
     const assistant = await llm.complete({ system, messages, tools: registry.schemas() });
@@ -65,7 +68,8 @@ export async function runLoop(opts: RunOptions): Promise<string> {
     // first passes the permission gate (Stage 2).
     const resultBlocks: ToolResultBlock[] = await Promise.all(
       requested.map(async (tu): Promise<ToolResultBlock> => {
-        const decision = gate.check(tu);
+        // Awaited because a real "ask" gate prompts a human asynchronously.
+        const decision = await gate.check(tu);
         trace.gate(tu.name, decision.allow ? "allow" : "deny", decision.reason);
         if (!decision.allow) {
           return {

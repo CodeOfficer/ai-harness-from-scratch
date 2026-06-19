@@ -17,7 +17,12 @@ export interface GateDecision {
 }
 
 export interface PermissionGate {
-  check(toolUse: ToolUseBlock): GateDecision;
+  /**
+   * May be sync OR async. Our policy gates decide from in-memory data
+   * (sync), but a real interactive "ask" mode must await a human prompt —
+   * so the interface allows a Promise and the loop awaits it.
+   */
+  check(toolUse: ToolUseBlock): GateDecision | Promise<GateDecision>;
 }
 
 /** Default: everything is allowed. Used by the early stages. */
@@ -49,6 +54,24 @@ export function policyGate(config: PolicyConfig): PermissionGate {
       return fallback === "allow"
         ? { allow: true, reason: "fallback allow" }
         : { allow: false, reason: "not on allow list (fallback deny)" };
+    },
+  };
+}
+
+/**
+ * An ASYNC gate — proves the interface really supports awaiting. In a CLI the
+ * `approve` callback would prompt the human and resolve when they answer; here
+ * it can be any async function (e.g. a check against a remote policy service).
+ */
+export function asyncApprovalGate(
+  approve: (toolUse: ToolUseBlock) => Promise<boolean>,
+): PermissionGate {
+  return {
+    async check(toolUse) {
+      const ok = await approve(toolUse);
+      return ok
+        ? { allow: true, reason: "approved (async)" }
+        : { allow: false, reason: "rejected (async)" };
     },
   };
 }

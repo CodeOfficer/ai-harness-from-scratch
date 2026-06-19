@@ -21,13 +21,14 @@ export function makeSkillTool(library: SkillLibrary): Tool {
       properties: { name: { type: "string", description: "The skill's name." } },
       required: ["name"],
     },
-    handler: (input) => {
+    handler: async (input) => {
       const name = String(input.name ?? "");
       if (!library.has(name)) {
         return `No skill named "${name}". Available: ${library.list().map((s) => s.name).join(", ")}.`;
       }
       // The disclosure: the full body enters context now, on demand.
-      return `--- skill: ${name} ---\n${library.body(name)}`;
+      // (await: reading the body is async I/O.)
+      return `--- skill: ${name} ---\n${await library.body(name)}`;
     },
   };
 }

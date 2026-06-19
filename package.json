@@ -12,6 +12,7 @@
     "demo:05": "tsx scenarios/05-tool-search.ts",
     "demo:06": "tsx scenarios/06-subagents.ts",
     "demo:07": "tsx scenarios/07-compaction.ts",
+    "demo:08": "tsx scenarios/08-skill-scripts.ts",
     "demo:all": "tsx scenarios/run-all.ts",
     "typecheck": "tsc --noEmit"
   },
