@@ -1,0 +1,39 @@
+{
+  "cli_version": "0.7.8",
+  "checkpoint_id": "43fe72e916b5",
+  "session_id": "08e3be9b-3b59-4fb0-b014-db469cc1c759",
+  "strategy": "manual-commit",
+  "created_at": "2026-07-03T17:55:59.101041593Z",
+  "branch": "claude/hooks-system-design-k02r88",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "dummy.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5",
+  "turn_id": "211bf41651b3",
+  "checkpoint_transcript_start": 123,
+  "transcript_lines_at_start": 123,
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 4790,
+    "cache_read_tokens": 307545,
+    "output_tokens": 2885,
+    "api_call_count": 4
+  },
+  "session_metrics": {
+    "turn_count": 3
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-07-03T17:55:59.091287873Z",
+    "agent_lines": 0,
+    "agent_removed": 0,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 0,
+    "total_committed": 0,
+    "total_lines_changed": 0,
+    "agent_percentage": 0,
+    "metric_version": 2
+  }
+}

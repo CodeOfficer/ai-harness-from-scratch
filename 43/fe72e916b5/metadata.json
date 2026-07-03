@@ -1,0 +1,27 @@
+{
+  "cli_version": "0.7.8",
+  "checkpoint_version": "branch-v1",
+  "checkpoint_id": "43fe72e916b5",
+  "strategy": "manual-commit",
+  "branch": "claude/hooks-system-design-k02r88",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "dummy.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/43/fe72e916b5/0/metadata.json",
+      "transcript": "/43/fe72e916b5/0/full.jsonl",
+      "compact_transcript": "/43/fe72e916b5/0/transcript.jsonl",
+      "content_hash": "/43/fe72e916b5/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 4790,
+    "cache_read_tokens": 307545,
+    "output_tokens": 2885,
+    "api_call_count": 4
+  }
+}
