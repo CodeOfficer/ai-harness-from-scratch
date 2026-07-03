@@ -63,6 +63,16 @@ export class Trace {
     this.line(`  gate  [${tag}] ${toolName} — ${reason}`);
   }
 
+  /** A hook fired (Stage 9): which event, which hook, what it decided. */
+  hook(event: string, name: string, outcome: string): void {
+    const color = outcome.startsWith("DENY") || outcome.startsWith("BLOCK")
+      ? yellow
+      : outcome.startsWith("ERROR")
+        ? magenta
+        : dim;
+    this.line(`  hook  [${event}] ${name} → ${color(outcome)}`);
+  }
+
   /** Step 3: a tool ran and produced output (fed back as a tool_result). */
   toolResult(toolName: string, id: string, content: string, isError = false): void {
     const head = isError ? yellow(`✗ ${toolName}`) : green(`✓ ${toolName}`);

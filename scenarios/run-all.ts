@@ -16,6 +16,7 @@ const demos = [
   "06-subagents",
   "07-compaction",
   "08-skill-scripts",
+  "09-hooks",
 ];
 
 for (const demo of demos) {
