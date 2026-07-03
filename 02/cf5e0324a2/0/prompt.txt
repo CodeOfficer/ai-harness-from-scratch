@@ -1,0 +1,9 @@
+what does this do?
+
+---
+
+what does our last commit do?
+
+---
+
+lets plan to create a simple commit that demonstrates adding a file to the repo ... this can be a dummy.md file with lorem text in it
