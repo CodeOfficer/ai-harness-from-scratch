@@ -14,10 +14,11 @@
 import type { LLM } from "../llm/types";
 import type { PermissionGate } from "../permissions/gate";
 import { allowAll } from "../permissions/gate";
+import { HookRegistry } from "../hooks/hooks";
 import { Trace } from "./trace";
 import type { ToolRegistry } from "./registry";
 import type { ContentBlock, Message, ToolResultBlock } from "./types";
-import { assistantText, toolUses } from "./types";
+import { assistantText, text, toolUses } from "./types";
 
 /** Optional context-management hook (Stage 7). Returns the messages to use.
  *  Sync OR async: our deterministic compactor is sync, but real compaction
@@ -35,6 +36,8 @@ export interface RunOptions {
   gate?: PermissionGate;
   trace?: Trace;
   compactor?: Compactor;
+  /** Lifecycle hooks (Stage 9). Empty registry by default — every fire is a no-op. */
+  hooks?: HookRegistry;
   /** Safety cap so a misbehaving script can't loop forever. */
   maxTurns?: number;
 }
@@ -43,9 +46,16 @@ export async function runLoop(opts: RunOptions): Promise<string> {
   const { llm, registry, system, user } = opts;
   const gate = opts.gate ?? allowAll;
   const trace = opts.trace ?? new Trace();
+  const hooks = opts.hooks ?? new HookRegistry();
   const maxTurns = opts.maxTurns ?? 12;
 
   let messages: Message[] = [{ role: "user", content: user }];
+
+  // (Stage 9) SessionStart hooks may inject context before the first model call.
+  const start = await hooks.fire({ type: "SessionStart", system, user }, trace);
+  if (start.additionalContext) {
+    messages[0] = { role: "user", content: [text(user), text(start.additionalContext)] };
+  }
 
   for (let turn = 0; turn < maxTurns; turn++) {
     // (Stage 7) Give the compactor a chance to shrink history before sending.
@@ -60,26 +70,52 @@ export async function runLoop(opts: RunOptions): Promise<string> {
     const requested = toolUses(assistant);
     if (requested.length === 0) {
       const answer = assistantText(assistant);
+      // (Stage 9) A Stop hook can refuse to let the loop end: its reason goes
+      // back as a user message and the model gets another turn. maxTurns is
+      // the backstop against a hook that never lets go.
+      const stop = await hooks.fire({ type: "Stop", finalText: answer, turn }, trace);
+      if (stop.decision === "block") {
+        messages.push({ role: "user", content: `A Stop hook blocked ending the turn: ${stop.reason}` });
+        continue;
+      }
       trace.final(answer);
       return answer;
     }
 
     // (Stage 3) Multiple tool_use blocks in one turn run concurrently. Each
-    // first passes the permission gate (Stage 2).
+    // first passes the PreToolUse hooks (Stage 9), then the permission gate
+    // (Stage 2) — unless a hook already decided.
     const resultBlocks: ToolResultBlock[] = await Promise.all(
       requested.map(async (tu): Promise<ToolResultBlock> => {
-        // Awaited because a real "ask" gate prompts a human asynchronously.
-        const decision = await gate.check(tu);
-        trace.gate(tu.name, decision.allow ? "allow" : "deny", decision.reason);
-        if (!decision.allow) {
+        // A hook "deny" blocks with model-visible feedback; an explicit
+        // "allow" bypasses the gate; no opinion falls through to the gate.
+        const pre = await hooks.fire({ type: "PreToolUse", toolUse: tu }, trace);
+        if (pre.decision === "deny") {
           return {
             type: "tool_result",
             tool_use_id: tu.id,
-            content: `Permission denied: ${decision.reason}.`,
+            content: `Blocked by hook: ${pre.reason}.`,
             is_error: true,
           };
         }
-        const { content, isError } = await registry.execute(tu.name, tu.input);
+        if (pre.decision !== "allow") {
+          // Awaited because a real "ask" gate prompts a human asynchronously.
+          const decision = await gate.check(tu);
+          trace.gate(tu.name, decision.allow ? "allow" : "deny", decision.reason);
+          if (!decision.allow) {
+            return {
+              type: "tool_result",
+              tool_use_id: tu.id,
+              content: `Permission denied: ${decision.reason}.`,
+              is_error: true,
+            };
+          }
+        }
+        let { content, isError } = await registry.execute(tu.name, tu.input);
+        // (Stage 9) PostToolUse hooks may append context to the result the
+        // model is about to read.
+        const post = await hooks.fire({ type: "PostToolUse", toolUse: tu, content, isError }, trace);
+        if (post.additionalContext) content += `\n\n[hook] ${post.additionalContext}`;
         trace.toolResult(tu.name, tu.id, content, isError);
         return { type: "tool_result", tool_use_id: tu.id, content, is_error: isError };
       }),

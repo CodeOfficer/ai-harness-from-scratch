@@ -50,6 +50,7 @@ never grows.
 | `demo:06` | **Subagents / sub-loops** | indented nested transcript; parent context stays tiny, child does the work |
 | `demo:07` | **Context compaction** | message count climbs, then a `compaction:` line drops it back under budget |
 | `demo:08` | **Skill script execution** | a skill loads its instructions, then runs its *bundled async script* |
+| `demo:09` | **Hooks** | a hook `DENY` the model reads and adapts to; an external script blocking via exit code 2; a `Stop` hook forcing one more turn |
 
 ## Architecture
 
@@ -65,6 +66,9 @@ src/
     mock.ts        MockLLM: replays a scripted Scenario (deterministic)
   permissions/
     gate.ts        Allow / Deny policy gate (+ an async approval gate)
+  hooks/
+    hooks.ts       HookRegistry: lifecycle events, matchers, fail-open dispatch
+    shell.ts       shellHook(): wraps an external command (Claude Code's wire protocol)
   skills/
     loader.ts      scan dir, parse frontmatter, lazy-read bodies & scripts
     skillTool.ts   built-in `Skill` tool (discloses instructions)
@@ -86,7 +90,13 @@ Three of the built-in tools mirror real Claude Code mechanisms exactly: `Skill`
 Each is "a normal tool whose handler does something interesting" — `Skill` reads a
 file, `ToolSearch` mutates the registry, `Agent` recurses into the loop.
 
-## Sync vs. async: the five execution seams
+Hooks (Stage 9) deliberately COEXIST with the permission gate rather than replace
+it, as in Claude Code: the gate is *policy* (allow/deny lists), hooks are
+*programmable* interception whose feedback flows back into the conversation —
+a PreToolUse `deny` reason arrives as a tool_result the model can read and adapt
+to, and a `Stop` hook can push the loop into another turn.
+
+## Sync vs. async: the six execution seams
 
 Anywhere the harness *executes* something, a real implementation does I/O — so these
 seams are all **async-capable** (`await`ed by the loop), even though the mock
@@ -97,6 +107,7 @@ implementations are often synchronous:
 3. **Permission gate** — `gate.check()` (a real "ask" mode awaits a human; see `asyncApprovalGate`)
 4. **Compactor** — `maybeCompact()` (real compaction awaits an LLM to write the summary)
 5. **Skill script execution** — `run_skill_script` dynamically imports and runs a bundled script (demo 08)
+6. **Hooks** — `HookRegistry.fire()` awaits each handler; a real hook spawns a process (see `shellHook`) or calls a service (demo 09)
 
 Designing these async from the start means a real model, real approval prompts, and
 real scripts all drop in without reworking the loop.
